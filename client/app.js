@@ -3,8 +3,11 @@
 // Real-Time Socket.IO Multi-Client Chat Client
 // ==============================================================================
 
-// Establish full-duplex WebSocket connection to the server
-const socket = io();
+// Establish full-duplex WebSocket connection (wss:// in HTTPS production, ws:// locally)
+const SERVER_URL = (window.APP_CONFIG?.SERVER_URL || '').trim().replace(/\/+$/, '');
+const socket = SERVER_URL
+  ? io(SERVER_URL, { transports: ['websocket', 'polling'] })
+  : io({ transports: ['websocket', 'polling'] });
 
 // ------------------------------------------------------------------------------
 // GLOBAL APPLICATION STATE

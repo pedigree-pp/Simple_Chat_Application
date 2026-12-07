@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: simple-chat-application-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ORIGIN
+        value: "*"
+      - key: GEMINI_API_KEY
+        sync: false
