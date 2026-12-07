@@ -55,6 +55,26 @@ const typingText = document.getElementById('typing-text');
 let isTyping = false;
 let typingTimeout = null;
 
+// Issue #8: Inline File & Image Sharing DOM & State
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB limit
+const fileInput = document.getElementById('file-input');
+const attachBtn = document.getElementById('attach-btn');
+const attachmentPreview = document.getElementById('attachment-preview');
+const previewThumb = document.getElementById('preview-thumb');
+const previewFileIcon = document.getElementById('preview-file-icon');
+const previewFileName = document.getElementById('preview-file-name');
+const previewFileSize = document.getElementById('preview-file-size');
+const removeAttachmentBtn = document.getElementById('remove-attachment-btn');
+
+// Issue #8: Full-Size Image Lightbox DOM
+const imageLightbox = document.getElementById('image-lightbox');
+const lightboxCloseBtn = document.getElementById('lightbox-close-btn');
+const lightboxImg = document.getElementById('lightbox-img');
+const lightboxFilename = document.getElementById('lightbox-filename');
+const lightboxDownload = document.getElementById('lightbox-download');
+
+let pendingAttachment = null; // { type: 'image'|'file', fileData, fileName, fileSize, mimeType }
+
 
 // ==============================================================================
 // ISSUE #2 (R3): USERNAME REGISTRATION & ATOMIC VALIDATION
@@ -252,6 +272,7 @@ function openPrivateChat(targetUsername) {
     clearTimeout(typingTimeout);
     stopTyping();
   }
+  clearPendingAttachment();
 
   // Focus message input box ready for typing
   messageInput.placeholder = `Type a private message to ${targetUsername}...`;
@@ -295,35 +316,158 @@ function openGroupChat(group) {
     clearTimeout(typingTimeout);
     stopTyping();
   }
+  clearPendingAttachment();
 
   messageInput.focus();
 }
 
 
 // ==============================================================================
-// ISSUE #3 (R6, R7) & ISSUE #5 (R11): SEND MESSAGE (PRIVATE OR GROUP)
+// ISSUE #8: FILE & IMAGE ATTACHMENT SELECTION, VALIDATION & PREVIEW
+// ==============================================================================
+function formatFileSize(bytes) {
+  if (typeof bytes !== 'number' || Number.isNaN(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function clearPendingAttachment() {
+  pendingAttachment = null;
+  fileInput.value = '';
+  attachmentPreview.classList.add('hidden');
+  previewThumb.classList.add('hidden');
+  previewThumb.src = '';
+  previewFileIcon.classList.add('hidden');
+  previewFileName.textContent = '';
+  previewFileSize.textContent = '';
+}
+
+attachBtn.addEventListener('click', () => {
+  if (!activeTargetUser && !activeGroup) return;
+  fileInput.click();
+});
+
+removeAttachmentBtn.addEventListener('click', () => {
+  clearPendingAttachment();
+});
+
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  // Enforce 5MB file size limit on the client before Base64 conversion
+  if (file.size > MAX_FILE_SIZE) {
+    alert(`File "${file.name}" is too large (${formatFileSize(file.size)}). Maximum allowed size is 5 MB.`);
+    fileInput.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const fileData = reader.result;
+    const isImage = file.type && file.type.startsWith('image/');
+
+    pendingAttachment = {
+      type: isImage ? 'image' : 'file',
+      fileData,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || 'application/octet-stream'
+    };
+
+    // Update pending attachment preview bar
+    previewFileName.textContent = file.name;
+    previewFileSize.textContent = formatFileSize(file.size);
+
+    if (isImage) {
+      previewThumb.src = fileData;
+      previewThumb.classList.remove('hidden');
+      previewFileIcon.classList.add('hidden');
+    } else {
+      previewThumb.src = '';
+      previewThumb.classList.add('hidden');
+      previewFileIcon.classList.remove('hidden');
+    }
+
+    attachmentPreview.classList.remove('hidden');
+    messageInput.focus();
+  };
+
+  reader.onerror = () => {
+    alert('Failed to read the selected file. Please try again.');
+    clearPendingAttachment();
+  };
+
+  reader.readAsDataURL(file);
+});
+
+// Lightbox controls for viewing inline images full-size
+function openImageLightbox(src, fileName) {
+  lightboxImg.src = src;
+  lightboxFilename.textContent = fileName || 'image';
+  lightboxDownload.href = src;
+  lightboxDownload.download = fileName || 'image';
+  imageLightbox.classList.remove('hidden');
+}
+
+function closeImageLightbox() {
+  imageLightbox.classList.add('hidden');
+  lightboxImg.src = '';
+}
+
+lightboxCloseBtn.addEventListener('click', closeImageLightbox);
+imageLightbox.addEventListener('click', (e) => {
+  if (e.target === imageLightbox) {
+    closeImageLightbox();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !imageLightbox.classList.contains('hidden')) {
+    closeImageLightbox();
+  }
+});
+
+
+// ==============================================================================
+// ISSUE #3 (R6, R7), ISSUE #5 (R11) & ISSUE #8: SEND MESSAGE (TEXT OR MEDIA)
 // ==============================================================================
 messageForm.addEventListener('submit', (e) => {
   e.preventDefault();
 
   const text = messageInput.value.trim();
-  if (!text) return;
+  const attachment = pendingAttachment;
+  if (!text && !attachment) return;
+
+  const mediaPayload = attachment
+    ? {
+        type: attachment.type,
+        fileData: attachment.fileData,
+        fileName: attachment.fileName,
+        fileSize: attachment.fileSize,
+        mimeType: attachment.mimeType
+      }
+    : { type: 'text' };
 
   if (activeTargetUser) {
-    // R7: 1-on-1 Private Message
+    // R7 & Issue #8: 1-on-1 Private Message (Text / Image / File)
     socket.emit('send_private_message', {
       targetUsername: activeTargetUser,
-      message: text
+      message: text,
+      ...mediaPayload
     }, (ack) => {
       if (ack?.success) {
         console.log(`[Message Delivered to Server for ${activeTargetUser}]`);
+      } else if (ack?.message) {
+        alert(ack.message);
       }
     });
   } else if (activeGroup) {
-    // R11: Group Message
+    // R11 & Issue #8: Group Message (Text / Image / File)
     socket.emit('send_group_message', {
       groupName: activeGroup.name,
-      message: text
+      message: text,
+      ...mediaPayload
     }, (ack) => {
       if (ack?.success) {
         console.log(`[Group Message Delivered to Server for ${activeGroup.name}]`);
@@ -333,8 +477,9 @@ messageForm.addEventListener('submit', (e) => {
     });
   }
 
-  // Clear input box and maintain focus
+  // Clear input box, pending attachment, and maintain focus
   messageInput.value = '';
+  clearPendingAttachment();
   messageInput.focus();
 
   // Issue #7: Clear typing indicator immediately upon message send
@@ -401,19 +546,24 @@ socket.on('user_typing_stop', ({ sender, targetUsername, groupName }) => {
 
 
 // ==============================================================================
-// ISSUE #3 (R7): RECEIVE PRIVATE MESSAGE & ISOLATED CHAT BUBBLE RENDERING
+// ISSUE #3 (R7) & ISSUE #8: RECEIVE PRIVATE MESSAGE & ISOLATED CHAT BUBBLE RENDERING
 // ==============================================================================
 socket.on('receive_private_message', (payload) => {
-  const { sender, receiver, data, timestamp, promptSender } = payload;
-  const messageText = data; // Payload from server carries message in .data
+  const { sender, receiver, data, timestamp, promptSender, type, fileData, fileName, fileSize, mimeType } = payload;
+  const messageText = data || ''; // Payload from server carries message in .data
+  const media = (type === 'image' || type === 'file')
+    ? { type, fileData, fileName, fileSize, mimeType }
+    : null;
 
   // Determine which peer this conversation belongs to
   let conversationPartner;
-    if (sender === 'Gemini AI') {
+  if (sender === 'Gemini AI') {
     conversationPartner = (currentUser === promptSender) ? receiver : promptSender;
   } else {
     conversationPartner = (sender === currentUser) ? receiver : sender;
   }
+
+  const formattedTime = timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   // Persist message in local in-memory history cache
   if (!chatHistories.has(conversationPartner)) {
@@ -422,25 +572,32 @@ socket.on('receive_private_message', (payload) => {
   chatHistories.get(conversationPartner).push({
     sender,
     text: messageText,
-    timestamp: timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    media,
+    timestamp: formattedTime,
     isGroup: false
   });
 
   // If the user currently has this conversation open, append bubble immediately
   if (conversationPartner === activeTargetUser) {
-    appendMessageBubble(sender, messageText, timestamp, false);
+    appendMessageBubble(sender, messageText, formattedTime, false, media);
   }
 });
 
 
 // ==============================================================================
-// ISSUE #5 (R11): RECEIVE GROUP MESSAGE & ISOLATED CHAT BUBBLE RENDERING
+// ISSUE #5 (R11) & ISSUE #8: RECEIVE GROUP MESSAGE & ISOLATED CHAT BUBBLE RENDERING
 // ==============================================================================
 socket.on('receive_group_message', (payload) => {
-  const { sender, data, timestamp, groupName } = payload;
+  const { sender, data, timestamp, groupName, type, fileData, fileName, fileSize, mimeType } = payload;
   const targetKey = groupName || activeGroup?.name;
 
   if (!targetKey) return;
+
+  const messageText = data || '';
+  const media = (type === 'image' || type === 'file')
+    ? { type, fileData, fileName, fileSize, mimeType }
+    : null;
+  const formattedTime = timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   // 1. Persist message in local in-memory history cache
   if (!chatHistories.has(targetKey)) {
@@ -448,14 +605,15 @@ socket.on('receive_group_message', (payload) => {
   }
   chatHistories.get(targetKey).push({
     sender,
-    text: data,
-    timestamp: timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    text: messageText,
+    media,
+    timestamp: formattedTime,
     isGroup: true
   });
 
   // 2. If the user currently has this group open, append bubble immediately
   if (activeGroup && activeGroup.name === targetKey) {
-    appendMessageBubble(sender, data, timestamp, true);
+    appendMessageBubble(sender, messageText, formattedTime, true, media);
   }
 });
 
@@ -470,12 +628,12 @@ function renderMessagesForActiveChat() {
   const isGroup = !!activeGroup;
 
   history.forEach((msg) => {
-    appendMessageBubble(msg.sender, msg.text, msg.timestamp, isGroup);
+    appendMessageBubble(msg.sender, msg.text, msg.timestamp, isGroup, msg.media || null);
   });
 }
 
-// Helper: Injects a styled message bubble into the scrolling feed
-function appendMessageBubble(sender, text, timestamp, isGroup = false) {
+// Helper: Injects a styled message bubble (text, inline image, or file card) into the scrolling feed
+function appendMessageBubble(sender, text, timestamp, isGroup = false, media = null) {
   const isMe = sender === currentUser;
   const msgEl = document.createElement('div');
   const isAI = sender === 'Gemini AI';
@@ -483,16 +641,96 @@ function appendMessageBubble(sender, text, timestamp, isGroup = false) {
   // R6: 'my-message' aligns right (Indigo), 'other-message' aligns left (Slate)
   msgEl.className = `message ${isMe ? 'my-message' : 'other-message'}`;
 
-  // For group messages from other members, display sender tag
-  const senderHeader = ((isGroup || isAI) && !isMe) ? `<span class="sender-tag">${escapeHtml(sender)}</span>` : '';
+  const bubbleEl = document.createElement('div');
+  bubbleEl.className = 'bubble';
 
-  msgEl.innerHTML = `
-    <div class="bubble">
-      ${senderHeader}
-      <div>${escapeHtml(text)}</div>
-    </div>
-    <span class="message-meta">${timestamp}</span>
-  `;
+  // For group messages or AI replies from other members, display sender tag
+  if ((isGroup || isAI) && !isMe) {
+    const senderTag = document.createElement('span');
+    senderTag.className = 'sender-tag';
+    senderTag.textContent = sender;
+    bubbleEl.appendChild(senderTag);
+  }
+
+  // Issue #8: Render inline image preview or downloadable file card safely via DOM properties
+  if (media && media.type === 'image' && typeof media.fileData === 'string' && media.fileData.startsWith('data:image/')) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'media-image-wrapper';
+
+    const img = document.createElement('img');
+    img.className = 'chat-image';
+    img.src = media.fileData;
+    img.alt = media.fileName || 'Shared image';
+    img.title = 'Click to view full size';
+    img.addEventListener('click', () => openImageLightbox(media.fileData, media.fileName));
+    wrapper.appendChild(img);
+
+    const metaRow = document.createElement('div');
+    metaRow.className = 'image-meta-row';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = `${media.fileName || 'image'}${media.fileSize ? ` (${formatFileSize(media.fileSize)})` : ''}`;
+    metaRow.appendChild(nameSpan);
+
+    const dlLink = document.createElement('a');
+    dlLink.className = 'image-download-link';
+    dlLink.href = media.fileData;
+    dlLink.download = media.fileName || 'image';
+    dlLink.textContent = 'Download';
+    metaRow.appendChild(dlLink);
+
+    wrapper.appendChild(metaRow);
+    bubbleEl.appendChild(wrapper);
+  } else if (media && media.type === 'file' && typeof media.fileData === 'string' && media.fileData.startsWith('data:')) {
+    const fileCard = document.createElement('div');
+    fileCard.className = 'file-card';
+
+    const icon = document.createElement('span');
+    icon.className = 'file-card-icon';
+    icon.textContent = '📄';
+    fileCard.appendChild(icon);
+
+    const details = document.createElement('div');
+    details.className = 'file-card-details';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'file-card-name';
+    nameEl.textContent = media.fileName || 'Attachment';
+    nameEl.title = media.fileName || 'Attachment';
+    details.appendChild(nameEl);
+
+    if (media.fileSize) {
+      const sizeEl = document.createElement('span');
+      sizeEl.className = 'file-card-size';
+      sizeEl.textContent = formatFileSize(media.fileSize);
+      details.appendChild(sizeEl);
+    }
+    fileCard.appendChild(details);
+
+    const dlBtn = document.createElement('a');
+    dlBtn.className = 'file-download-btn';
+    dlBtn.href = media.fileData;
+    dlBtn.download = media.fileName || 'download';
+    dlBtn.textContent = '⬇ Download';
+    fileCard.appendChild(dlBtn);
+
+    bubbleEl.appendChild(fileCard);
+  }
+
+  // Render text message or caption if provided
+  if (text) {
+    const textEl = document.createElement('div');
+    if (media) textEl.className = 'media-caption';
+    textEl.textContent = text;
+    bubbleEl.appendChild(textEl);
+  }
+
+  msgEl.appendChild(bubbleEl);
+
+  const metaEl = document.createElement('span');
+  metaEl.className = 'message-meta';
+  metaEl.textContent = timestamp || '';
+  msgEl.appendChild(metaEl);
 
   messageFeed.appendChild(msgEl);
 
@@ -524,6 +762,8 @@ logoutBtn.addEventListener('click', () => {
   activeTargetUser = null;
   activeGroup = null;
   chatHistories.clear();
+  clearPendingAttachment();
+  closeImageLightbox();
   usernameInput.value = '';
   loginError.classList.add('hidden');
 

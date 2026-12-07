@@ -102,20 +102,46 @@
         <!-- R6: Auto-scrolling Message Feed (Incoming & Outgoing bubbles) -->
         <div class="message-feed" id="message-feed"></div>
 
-        <!-- R6: Chat Input Bar to send messages via 'send_private_message' -->
+        <!-- ISSUE #8: Pending File/Image Attachment Preview Bar -->
+        <div id="attachment-preview" class="attachment-preview hidden">
+          <div class="attachment-preview-info">
+            <img id="preview-thumb" class="preview-thumb hidden" alt="Selected image preview" />
+            <span id="preview-file-icon" class="preview-file-icon hidden">📄</span>
+            <div class="attachment-preview-meta">
+              <span id="preview-file-name" class="preview-file-name"></span>
+              <span id="preview-file-size" class="preview-file-size"></span>
+            </div>
+          </div>
+          <button type="button" id="remove-attachment-btn" class="btn-remove-attachment" title="Remove attachment">✕</button>
+        </div>
+
+        <!-- R6 & ISSUE #8: Chat Input Bar with File/Image Attachment Support -->
         <form id="message-form" class="chat-input-form">
+          <input type="file" id="file-input" class="hidden" />
+          <button type="button" id="attach-btn" class="btn-attach" title="Attach image or file (max 5MB)">📎</button>
           <input
             type="text"
             id="message-input"
             placeholder="Type a private message..."
             autocomplete="off"
-            required
           />
           <button type="submit" id="send-btn">Send</button>
         </form>
       </div>
     </main>
 
+  </div>
+
+  <!-- ISSUE #8: Full-Size Image Lightbox Modal -->
+  <div id="image-lightbox" class="image-lightbox hidden">
+    <div class="lightbox-content">
+      <button type="button" id="lightbox-close-btn" class="lightbox-close" title="Close">✕</button>
+      <img id="lightbox-img" src="" alt="Full-size preview" />
+      <div class="lightbox-footer">
+        <span id="lightbox-filename"></span>
+        <a id="lightbox-download" class="lightbox-download-btn" download>⬇ Download</a>
+      </div>
+    </div>
   </div>
 
   <!-- Load Socket.IO client library automatically served by Express server -->
