@@ -144,8 +144,10 @@
     </div>
   </div>
 
-  <!-- Load Socket.IO client library automatically served by Express server -->
-  <script src="/socket.io/socket.io.js"></script>
+  <!-- Bundled Socket.IO v4.8.4 client library (works on local, Render, and Vercel) -->
+  <script src="vendor/socket.io.min.js"></script>
+  <!-- Runtime backend server URL config (auto-populated on Vercel from env var) -->
+  <script src="config.js"></script>
   <!-- Main client controller script -->
   <script src="app.js"></script>
 </body>

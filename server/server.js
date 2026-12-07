@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import { createServer} from 'http';
 import { Server} from 'socket.io';
 import path from 'path';
@@ -11,16 +12,30 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+// Guard Gemini client initialization so cloud deployments boot cleanly even before GEMINI_API_KEY is set
+const ai = process.env.GEMINI_API_KEY
+    ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+    : null;
+
+// Issue #9: Configurable CORS origins for production cloud deployment (Render + Vercel)
+const rawOrigins = (process.env.CLIENT_ORIGIN || '*').trim();
+const allowedOrigins = rawOrigins === '*'
+    ? '*'
+    : rawOrigins.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
+
+const corsOptions = {
+    origin: allowedOrigins,
+    methods: ['GET', 'POST'],
+    credentials: allowedOrigins !== '*'
+};
 
 const app = express();
+app.use(cors(corsOptions));
+
 const httpServer = createServer(app);
 const io = new Server(httpServer,{
     maxHttpBufferSize: 10 * 1024 * 1024, // 10MB limit to safely carry Base64 payloads up to 5MB raw files
-    cors:{
-        origin: '*',
-        methods: ['GET','POST']
-    }
+    cors: corsOptions
 });
 
 // Issue #8: Media upload limits (5MB raw file -> ~6.7MB Base64 data URL)
@@ -48,6 +63,17 @@ function validateMediaPayload({ type, fileData, fileName, fileSize }) {
 
 // Serve static frontend files from the client folder
 app.use(express.static(path.join(__dirname, '../client')));
+
+// Issue #9: Health check endpoint for Render / Railway cloud monitoring
+app.get('/health', (_req, res) => {
+    res.status(200).json({
+        status: 'ok',
+        uptime: Math.round(process.uptime()),
+        activeUsers: users.size,
+        activeGroups: groups.size,
+        aiConfigured: Boolean(ai)
+    });
+});
 
 // In-memory store: Map<socketId, username>
 const users = new Map();
@@ -190,6 +216,18 @@ io.on('connection',(socket)=>{
         if(typeof message === 'string' && message.startsWith('@ai ')){
             const prompt = message.slice(4).trim();
             if(!prompt) return;
+
+            if(!ai){
+                io.to(roomId).emit('receive_private_message',{
+                    sender: "Gemini AI",
+                    receiver: targetUsername,
+                    promptSender: sender,
+                    type: 'text',
+                    data: 'AI assistant is not configured on this server (missing GEMINI_API_KEY).',
+                    timestamp: new Date().toLocaleTimeString()
+                });
+                return;
+            }
 
             try{
                 const response = await ai.models.generateContent({
@@ -342,6 +380,17 @@ io.on('connection',(socket)=>{
             const prompt = message.slice(4).trim();
             if(!prompt) return;
 
+            if(!ai){
+                io.to(roomId).emit('receive_group_message',{
+                    sender: "Gemini AI",
+                    groupName: groupDetail.name,
+                    type: 'text',
+                    data: 'AI assistant is not configured on this server (missing GEMINI_API_KEY).',
+                    timestamp: new Date().toLocaleTimeString()
+                });
+                return;
+            }
+
             try{
                 const response = await ai.models.generateContent({
                     model: 'gemini-3.5-flash-lite',
@@ -403,9 +452,9 @@ io.on('connection',(socket)=>{
     });
 });
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-// blinds the server to TCP port and starts listening for incoming client req
-httpServer.listen(PORT, ()=>{
-    console.log(`Server listening on http://localhost:${PORT}`);
-}); 
+// Bind the server to TCP port (0.0.0.0 for cloud containers like Render/Railway)
+httpServer.listen(PORT, '0.0.0.0', ()=>{
+    console.log(`Server listening on http://localhost:${PORT} (CORS: ${rawOrigins})`);
+});
