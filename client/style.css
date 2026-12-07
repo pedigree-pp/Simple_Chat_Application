@@ -512,3 +512,259 @@ button:hover {
   0%, 80%, 100% { opacity: 0; }
   40% { opacity: 1; }
 }
+
+/* ==========================================================================
+   ISSUE #8: INLINE FILE & IMAGE SHARING
+   ========================================================================== */
+.btn-attach {
+  width: auto;
+  padding: 0.7rem 0.9rem;
+  background: #334155;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.btn-attach:hover {
+  background: #475569;
+  border-color: #6366f1;
+}
+
+.attachment-preview {
+  padding: 0.6rem 1.5rem;
+  background: #172033;
+  border-top: 1px solid #334155;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.attachment-preview-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.preview-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #475569;
+}
+
+.preview-file-icon {
+  font-size: 1.6rem;
+}
+
+.attachment-preview-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.preview-file-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.preview-file-size {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.btn-remove-attachment {
+  width: auto;
+  padding: 0.3rem 0.6rem;
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.btn-remove-attachment:hover {
+  background: rgba(239, 68, 68, 0.3);
+}
+
+/* Inline Image Preview in Chat Bubble */
+.media-image-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.chat-image {
+  max-width: 280px;
+  max-height: 280px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  object-fit: cover;
+  cursor: pointer;
+  display: block;
+  transition: opacity 0.15s;
+}
+
+.chat-image:hover {
+  opacity: 0.92;
+}
+
+.media-caption {
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+}
+
+.image-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.image-download-link {
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+/* Inline Document / File Card in Chat Bubble */
+.file-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.75rem;
+  background: rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  min-width: 200px;
+  max-width: 300px;
+}
+
+.file-card-icon {
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.file-card-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.file-card-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-card-size {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+.file-download-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.65rem;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.file-download-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Full-Size Image Lightbox */
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1.5rem;
+}
+
+.lightbox-content {
+  position: relative;
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lightbox-content img {
+  max-width: 85vw;
+  max-height: 75vh;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+
+.lightbox-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background: #334155;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.lightbox-close:hover {
+  background: #ef4444;
+}
+
+.lightbox-footer {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: #e2e8f0;
+  font-size: 0.85rem;
+}
+
+.lightbox-download-btn {
+  padding: 0.4rem 0.9rem;
+  background: #6366f1;
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.lightbox-download-btn:hover {
+  background: #4f46e5;
+}

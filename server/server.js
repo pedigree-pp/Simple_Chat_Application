@@ -16,11 +16,35 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const app = express();
 const httpServer = createServer(app);
 const io = new Server(httpServer,{
+    maxHttpBufferSize: 10 * 1024 * 1024, // 10MB limit to safely carry Base64 payloads up to 5MB raw files
     cors:{
         origin: '*',
         methods: ['GET','POST']
     }
 });
+
+// Issue #8: Media upload limits (5MB raw file -> ~6.7MB Base64 data URL)
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_BASE64_LENGTH = Math.ceil(MAX_FILE_SIZE_BYTES * 1.4) + 256;
+
+function validateMediaPayload({ type, fileData, fileName, fileSize }) {
+    if (type !== 'image' && type !== 'file') {
+        return { valid: false, message: 'Invalid media type.' };
+    }
+    if (typeof fileData !== 'string' || !fileData.startsWith('data:')) {
+        return { valid: false, message: 'Invalid file data payload.' };
+    }
+    if (type === 'image' && !fileData.startsWith('data:image/')) {
+        return { valid: false, message: 'Invalid image data URL.' };
+    }
+    if (fileData.length > MAX_BASE64_LENGTH || (typeof fileSize === 'number' && fileSize > MAX_FILE_SIZE_BYTES)) {
+        return { valid: false, message: 'File exceeds the 5MB size limit.' };
+    }
+    if (typeof fileName !== 'string' || !fileName.trim()) {
+        return { valid: false, message: 'Missing file name.' };
+    }
+    return { valid: true };
+}
 
 // Serve static frontend files from the client folder
 app.use(express.static(path.join(__dirname, '../client')));
@@ -127,26 +151,43 @@ io.on('connection',(socket)=>{
         })
     });
 
-    socket.on('send_private_message', async ({ targetUsername, message }, callback)=>{
+    socket.on('send_private_message', async ({ targetUsername, message = '', type = 'text', fileData, fileName, fileSize, mimeType }, callback)=>{
         const sender = users.get(socket.id);
-        if(!sender) return;
+        if(!sender){
+            return callback?.({ success: false, message: 'User is not registered.' });
+        }
+
+        const isMedia = type === 'image' || type === 'file';
+        if (isMedia) {
+            const check = validateMediaPayload({ type, fileData, fileName, fileSize });
+            if (!check.valid) {
+                return callback?.({ success: false, message: check.message });
+            }
+        } else if (typeof message !== 'string' || !message.trim()) {
+            return callback?.({ success: false, message: 'Message cannot be empty.' });
+        }
     
         const roomId = getPrivateRoomId(sender,targetUsername);
 
-        console.log(`Private room ID: ${roomId}, Sender: ${socket.username}, Receiver: ${targetUsername}`);
+        console.log(`Private room ID: ${roomId}, Sender: ${socket.username}, Receiver: ${targetUsername}, Type: ${type}`);
 
         // Emit with EVENT NAME as 1st argument, and PAYLOAD as 2nd argument
         io.to(roomId).emit('receive_private_message',{
             sender: sender,
             receiver: targetUsername,
-            data: message,
+            type: isMedia ? type : 'text',
+            data: typeof message === 'string' ? message : '',
+            fileData: isMedia ? fileData : undefined,
+            fileName: isMedia ? fileName.trim() : undefined,
+            fileSize: isMedia ? fileSize : undefined,
+            mimeType: isMedia ? mimeType : undefined,
             timestamp: new Date().toLocaleTimeString()
         });
 
         callback?.({ success: true });
 
-        // Check if message starts with  @ai
-        if(message.startsWith('@ai ')){
+        // Check if message starts with @ai
+        if(typeof message === 'string' && message.startsWith('@ai ')){
             const prompt = message.slice(4).trim();
             if(!prompt) return;
 
@@ -160,6 +201,7 @@ io.on('connection',(socket)=>{
                     sender: "Gemini AI",
                     receiver: targetUsername,
                     promptSender: sender,
+                    type: 'text',
                     data: response.text,
                     timestamp: new Date().toLocaleTimeString()
                 });
@@ -249,16 +291,21 @@ io.on('connection',(socket)=>{
         io.emit('group_list_update', getGroupList());
     });
 
-    socket.on('send_group_message', async ({message, groupName}, callback)=>{
+    socket.on('send_group_message', async ({message = '', groupName, type = 'text', fileData, fileName, fileSize, mimeType}, callback)=>{
         const username = users.get(socket.id);
-        const isAIPrompt = false;
 
         if(!username){
-            return callback({success: false, message: `Username does not exist` });
+            return callback?.({success: false, message: `Username does not exist` });
         };
 
-        if(!message){
-             return callback({success: false, message: `Message not found` });
+        const isMedia = type === 'image' || type === 'file';
+        if (isMedia) {
+            const check = validateMediaPayload({ type, fileData, fileName, fileSize });
+            if (!check.valid) {
+                return callback?.({ success: false, message: check.message });
+            }
+        } else if (typeof message !== 'string' || !message.trim()) {
+             return callback?.({success: false, message: `Message not found` });
         }
         
         // Get the group directly by its ID (No loop needed!)
@@ -279,14 +326,19 @@ io.on('connection',(socket)=>{
         io.to(roomId).emit('receive_group_message',{
             sender: username,
             groupName: groupDetail.name,
-            data: message,
+            type: isMedia ? type : 'text',
+            data: typeof message === 'string' ? message : '',
+            fileData: isMedia ? fileData : undefined,
+            fileName: isMedia ? fileName.trim() : undefined,
+            fileSize: isMedia ? fileSize : undefined,
+            mimeType: isMedia ? mimeType : undefined,
             timestamp: new Date().toLocaleTimeString()
         });
 
         callback?.({ success: true });
 
-        // Check if message starts with  @ai
-        if(message.startsWith('@ai ')){
+        // Check if message starts with @ai
+        if(typeof message === 'string' && message.startsWith('@ai ')){
             const prompt = message.slice(4).trim();
             if(!prompt) return;
 
@@ -299,6 +351,7 @@ io.on('connection',(socket)=>{
                 io.to(roomId).emit('receive_group_message',{
                     sender: "Gemini AI",
                     groupName: groupDetail.name,
+                    type: 'text',
                     data: response.text,
                     timestamp: new Date().toLocaleTimeString()
                 });
