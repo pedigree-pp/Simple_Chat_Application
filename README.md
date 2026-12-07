@@ -1,5 +1,8 @@
 # 💬 Simple Chat Application
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://simple-chat-application-server.vercel.app/)
+[![Backend Health](https://img.shields.io/badge/Backend_Status-Render_WSS-46E3B7?style=for-the-badge&logo=render&logoColor=000000)](https://simple-chat-application-server-re9q.onrender.com/health)
+
 [![Node.js](https://img.shields.io/badge/Node.js-v18%2B-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Socket.IO](https://img.shields.io/badge/Socket.IO-v4.8-010101?style=flat&logo=socketdotio&logoColor=white)](https://socket.io/)
 [![Express](https://img.shields.io/badge/Express-v5.0-000000?style=flat&logo=express&logoColor=white)](https://expressjs.com/)
@@ -7,6 +10,15 @@
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
 
 > A full-duplex, real-time multi-client chat application built with **Node.js**, **Express**, and **Socket.IO** over **WebSockets**. Developed as a Term Project for **Computer Networks I**.
+
+## 🚀 Live Demo
+
+| Service | Platform | URL |
+| :--- | :--- | :--- |
+| **Chat Web App (Frontend)** | Vercel (`https://`) | https://simple-chat-application-server.vercel.app/ |
+| **Socket.IO Server Health Check** | Render (`wss://`) | https://simple-chat-application-server-re9q.onrender.com/health |
+
+> *Note: Hosted on Render's free tier — if the backend has been idle for >15 minutes, please allow ~30–50 seconds for the first wake-up request.*
 
 ---
 

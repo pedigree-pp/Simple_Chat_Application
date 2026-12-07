@@ -30,19 +30,18 @@ Track your progress for the **Simple Chat Application** project.
 ---
 
 ### Phase 3: Special Features & Production Deployment
-- [ ] **Issue #6:** [Add Dual-Mode AI Assistant (@ai Chatbot & Room Catch-Up Summary)](https://github.com/pedigree-pp/SimpleChatApplication/issues/6)
-  - [ ] `@ai <prompt>` in-room chatbot response using Gemini 2.5 Flash.
-  - [ ] "Catch-Up" button to summarize recent room conversation into quick bullet points.
-- [ ] **Issue #7:** [Add Real-Time Typing Indicators & Online Presence](https://github.com/pedigree-pp/SimpleChatApplication/issues/7)
-  - [ ] Debounced `typing_start` / `typing_stop` socket events.
-  - [ ] "User is typing..." subtle animated dots in the active chat header.
-- [ ] **Issue #8:** [Add Inline File & Image Sharing Support](https://github.com/pedigree-pp/SimpleChatApplication/issues/8)
-  - [ ] File attachment picker supporting PNG, JPG, and PDF.
-  - [ ] Base64 streaming and inline preview rendering in the message feed.
-- [ ] **Issue #9:** [Deploy Full-Stack Application to Cloud (Render & Vercel)](https://github.com/pedigree-pp/SimpleChatApplication/issues/9)
-  - [ ] Deploy Express + Socket.IO server on Render / Railway over `wss://`.
-  - [ ] Deploy React frontend on Vercel.
-  - [ ] Live demo over 2 distinct networks (e.g. Wi-Fi + Mobile Hotspot).
+- [x] **Issue #6:** [Add Dual-Mode AI Assistant (@ai Chatbot & Room Catch-Up Summary)](https://github.com/pedigree-pp/Simple_Chat_Application/issues/6)
+  - [x] `@ai <prompt>` in-room chatbot response using Gemini Flash.
+- [x] **Issue #7:** [Add Real-Time Typing Indicators & Online Presence](https://github.com/pedigree-pp/Simple_Chat_Application/issues/7)
+  - [x] Debounced `typing_start` / `typing_stop` socket events.
+  - [x] "User is typing..." subtle animated dots in the active chat header.
+- [x] **Issue #8:** [Add Inline File & Image Sharing Support](https://github.com/pedigree-pp/Simple_Chat_Application/issues/8)
+  - [x] File attachment picker supporting images and documents (< 5MB).
+  - [x] Base64 streaming and inline preview / download rendering in the message feed.
+- [x] **Issue #9:** [Deploy Full-Stack Application to Cloud (Render & Vercel)](https://github.com/pedigree-pp/Simple_Chat_Application/issues/9)
+  - [x] Deploy Express + Socket.IO server on Render over `wss://` (`https://simple-chat-application-server-re9q.onrender.com`).
+  - [x] Deploy frontend on Vercel (`https://simple-chat-application-server.vercel.app/`).
+  - [x] Ready for live demo over 2 distinct networks (e.g. Wi-Fi + Mobile Hotspot).
 
 ---
 
